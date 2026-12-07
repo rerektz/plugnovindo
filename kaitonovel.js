@@ -75,7 +75,7 @@ function KaitoNovel() {
     this.name = "Kaito Novel";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = SITE + "/";
-    this.version = "1.1.0";
+    this.version = "1.1.1";
     this.filters = { genre: { label: "Seri", value: "", type: filters.FilterTypes.TextInput } };
     this.resolveUrl = function (path) { return path.indexOf("http") === 0 ? path : SITE + "/" + path.replace(/^\/+/, ""); };
 }
@@ -139,28 +139,55 @@ KaitoNovel.prototype.popularNovels = function (page, ctx) {
         });
     });
 };
+KaitoNovel.prototype.fetchAllEntries = function (label) {
+    var self = this;
+    return __awaiter(this, void 0, void 0, function () {
+        var all, s, feed, chunk, total, alt;
+        return __generator(this, function (_a) {
+            switch (_a.label) {
+                case 0:
+                    all = [];
+                    s = 1;
+                    total = Infinity;
+                    _a.label = 1;
+                case 1:
+                    if (!(s <= total)) return [3, 4];
+                    return [4, self.fetchJson(FEED + "/-/" + encodeURIComponent(label) + "?alt=json&max-results=15&start-index=" + s)];
+                case 2:
+                    feed = _a.sent();
+                    chunk = entriesOf(feed);
+                    if (chunk.length === 0) return [3, 4];
+                    total = (feed.feed && feed.feed.openSearch$totalResults && Number(feed.feed.openSearch$totalResults.$t)) || s + chunk.length - 1;
+                    all = all.concat(chunk);
+                    s += 15;
+                    return [3, 1];
+                case 3: return [3, 1];
+                case 4: return [2, all];
+            }
+        });
+    });
+};
 KaitoNovel.prototype.parseNovel = function (path) {
     var self = this;
     return __awaiter(this, void 0, void 0, function () {
-        var m, label, url, feed, chapters;
+        var m, label, all, chapters;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
                     m = path.match(/^series\/(.+)$/);
                     if (!m) throw perr.createPluginError(perr.PluginError.InvalidResponse, { url: path });
                     label = decodeURIComponent(m[1]);
-                    url = FEED + "/-/" + encodeURIComponent(label) + "?alt=json&max-results=500";
-                    return [4, this.fetchJson(url)];
+                    return [4, this.fetchAllEntries(label)];
                 case 1:
-                    feed = _a.sent();
-                    chapters = entriesOf(feed).map(function (en) {
+                    all = _a.sent();
+                    chapters = all.map(function (en) {
                         var alt = (en.link || []).filter(function (l) { return l.rel === "alternate"; })[0];
                         return { name: (en.title && en.title.$t) || "", path: alt ? alt.href.replace(SITE, "") : "", releaseTime: en.published && en.published.$t };
                     });
                     chapters.sort(function (a, b) { return (b.releaseTime || "").localeCompare(a.releaseTime || ""); });
                     return [2, {
                         path: path, name: label,
-                        cover: coverUrl(entriesOf(feed)[0] && entriesOf(feed)[0]["media$thumbnail"] && entriesOf(feed)[0]["media$thumbnail"].url),
+                        cover: coverUrl(all[0] && all[0]["media$thumbnail"] && all[0]["media$thumbnail"].url),
                         summary: void 0, status: novelStatus.NovelStatus.Ongoing, chapters: chapters
                     }];
             }

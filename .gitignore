@@ -1,0 +1,7 @@
+Rdepth/
+Music/
+Test/
+investigation.cany
+__pycache__/
+*.pyc
+backend/python/

@@ -76,7 +76,7 @@ function KaitoNovel() {
     this.name = "Kaito Novel";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = SITE + "/";
-    this.version = "1.0.0";
+    this.version = "1.0.1";
     this.filters = { genre: { label: "Seri", value: "", type: filters.FilterTypes.TextInput } };
     this.resolveUrl = function (path) { return path.indexOf("http") === 0 ? path : SITE + "/" + path.replace(/^\/+/, ""); };
 }

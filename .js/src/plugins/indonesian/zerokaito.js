@@ -51,6 +51,10 @@ function entriesOf(feed) {
     if (!e) return [];
     return Array.isArray(e) ? e : [e];
 }
+function coverUrl(u) {
+    if (!u) return void 0;
+    return u.replace(/\/s\d+(-w\d+)?(-h\d+)?(-c)?\//, "/w600-h800/");
+}
 function grabBody(html) {
     var m = html.match(/<div[^>]+(?:id|class)\s*=\s*["'][^"']*(?:post-body|entry-content)[^"']*["'][^>]*>/i);
     if (!m) return null;
@@ -103,16 +107,25 @@ KaitoNovel.prototype.getLabels = function () {
         for (var s = 1; s <= PER + 1; s += PER) urls.push(FEED + "?alt=json&max-results=" + PER + "&start-index=" + s);
         return Promise.all(urls.map(function (u) { return self.fetchJson(u); })).then(function (feeds) {
             var map = {};
+            var top = feeds[0] && feeds[0].feed && feeds[0].feed.category || [];
+            top.forEach(function (cat) {
+                var g = cat && cat.term;
+                if (g && !META_LABELS[g] && !map[g]) map[g] = { label: g, cover: void 0, updated: "" };
+            });
             feeds.forEach(function (f) {
                 entriesOf(f).forEach(function (en) {
                     var thumb = en["media$thumbnail"] && en["media$thumbnail"].url;
                     var published = en.published && en.published.$t;
                     (en.category || []).forEach(function (cat) {
                         var g = cat && cat.term;
-                        if (g && !META_LABELS[g] && !map[g]) map[g] = { label: g, cover: thumb, updated: published };
+                        if (g && map[g]) {
+                            if (!map[g].cover && thumb) map[g].cover = thumb;
+                            if (!map[g].updated || (published || "") > map[g].updated) map[g].updated = published;
+                        }
                     });
                 });
             });
+            Object.keys(map).forEach(function (k) { map[k].cover = coverUrl(map[k].cover); });
             return Object.keys(map).map(function (k) { return map[k]; });
         }).catch(function (e) { self.labelCache = void 0; throw e; });
     })());
@@ -158,7 +171,7 @@ KaitoNovel.prototype.parseNovel = function (path) {
                     chapters.sort(function (a, b) { return (b.releaseTime || "").localeCompare(a.releaseTime || ""); });
                     return [2, {
                         path: path, name: label,
-                        cover: entriesOf(feed)[0] && entriesOf(feed)[0]["media$thumbnail"] && entriesOf(feed)[0]["media$thumbnail"].url || void 0,
+                        cover: coverUrl(entriesOf(feed)[0] && entriesOf(feed)[0]["media$thumbnail"] && entriesOf(feed)[0]["media$thumbnail"].url),
                         summary: void 0, status: novelStatus.NovelStatus.Ongoing, chapters: chapters
                     }];
             }

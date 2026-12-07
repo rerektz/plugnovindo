@@ -37,7 +37,26 @@ var __generator = (this && this.__generator) || function (thisArg, body) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 var fetchLib = require("@libs/fetch");
-var sanitize = require("@libs/sanitize");
+var parseHTML = require("cheerio").load;
+function sanitizeBody(body, baseUrl) {
+    var $ = parseHTML(body);
+    $("script, style, ins, noscript, iframe, form, [hidden]").remove();
+    if (baseUrl) {
+        $("img").each(function () {
+            var img = $(this), src = img.attr("src");
+            if (!src) return;
+            if (/^[a-z][a-z\d+.-]*:/i.test(src)) return;
+            img.attr("src", new URL(src, baseUrl).href);
+        });
+    }
+    $("*").each(function () {
+        var el = this, attribs = el.attribs || {};
+        for (var name in attribs) {
+            if (/^on/i.test(name) || (name === "href" && /^javascript:/i.test(attribs[name]))) $(el).removeAttr(name);
+        }
+    });
+    return $.html();
+}
 var novelStatus = require("@libs/novelStatus");
 var filters = require("@libs/filterInputs");
 var perr = require("@libs/pluginError");
@@ -75,7 +94,7 @@ function KaitoNovel() {
     this.name = "Kaito Novel";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = SITE + "/";
-    this.version = "1.1.1";
+    this.version = "1.1.2";
     this.filters = { genre: { label: "Seri", value: "", type: filters.FilterTypes.TextInput } };
     this.resolveUrl = function (path) { return path.indexOf("http") === 0 ? path : SITE + "/" + path.replace(/^\/+/, ""); };
 }
@@ -211,8 +230,8 @@ KaitoNovel.prototype.parseChapter = function (path) {
                     perr.checkResponse(resp, { notFoundCode: perr.PluginError.NotFound });
                     perr.assertNoChallenge(html, this.site, url);
                     body = grabBody(html) || html;
-                    try { content = sanitize.sanitizeHtml(body, { baseUrl: SITE }); }
-                    catch (e) { content = sanitize.sanitizeHtml(html, { baseUrl: SITE }); }
+                    try { content = sanitizeBody(body, SITE); }
+                    catch (e) { content = sanitizeBody(html, SITE); }
                     if (!content) throw perr.createPluginError(perr.PluginError.EmptyContent, { url: url });
                     return [2, content];
             }

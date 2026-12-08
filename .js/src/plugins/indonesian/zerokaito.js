@@ -294,8 +294,103 @@ var sakura = {
     }
 };
 
+// ---------- source: Kaori (Blogger feed, big catalog: quick cover from recent feed) ----------
+var kaori = {
+    id: "kaori",
+    prefix: "kaori/",
+    site: "https://kaoritranslation.blogspot.com",
+    labelCache: null,
+    abs: function (path) { return path.indexOf("http") === 0 ? path : this.site + "/" + path.replace(/^\/+/, ""); },
+    fetchJson: function (url) {
+        return fetchLib.fetchApi(url).then(function (resp) {
+            return resp.text().then(function (text) {
+                perr.checkResponse(resp, { notFoundCode: perr.PluginError.NotFound });
+                try { return JSON.parse(text); }
+                catch (e) { throw perr.createPluginError(perr.PluginError.InvalidResponse, { url: url, message: "not json: " + ((e && e.message) || "") }); }
+            });
+        });
+    },
+    // 342 labels: per-label cover scan would be 342 requests (too slow). Grab labels
+    // from the top feed (1 req) and covers from the 24 most recent posts (1 req).
+    getLabels: function () {
+        var self = this;
+        if (this.labelCache) return this.labelCache;
+        return this.labelCache = this.fetchJson(this.site + "/feeds/posts/default?alt=json&max-results=1").then(function (top) {
+            var labels = [];
+            ((top && top.feed && top.feed.category) || []).forEach(function (c) {
+                var g = c && c.term;
+                if (g && !META_LABELS[g]) labels.push(g);
+            });
+            return self.fetchJson(self.site + "/feeds/posts/default?alt=json&max-results=24").then(function (recent) {
+                var map = {};
+                entriesOf(recent).forEach(function (e) {
+                    var url = coverUrl(e && e["media$thumbnail"] && e["media$thumbnail"].url);
+                    if (!url) return;
+                    ((e.category) || []).forEach(function (c) { if (c.term && !map[c.term]) map[c.term] = url; });
+                });
+                return labels.map(function (l) { return { label: l, cover: map[l], updated: "" }; });
+            });
+        });
+    },
+    fetchAllEntries: function (label) { return kaito.fetchAllEntries.call({ site: this.site, fetchJson: this.fetchJson }, label); },
+    list: function (page, ctx) {
+        var self = this;
+        return this.getLabels().then(function (list) {
+            list.sort(function (a, b) { return (a.label || "").localeCompare(b.label || ""); });
+            var off = OFF * (page - 1);
+            return list.slice(off, off + OFF).map(function (x) { return { name: x.label, cover: x.cover, path: self.prefix + "series/" + encodeURIComponent(x.label) }; });
+        });
+    },
+    parseNovel: function (path) {
+        var self = this;
+        return (async function () {
+            var m = path.match(/^series\/(.+)$/);
+            if (!m) throw perr.createPluginError(perr.PluginError.InvalidResponse, { url: path });
+            var label = decodeURIComponent(m[1]);
+            var all = await self.fetchAllEntries(label);
+            var chapters = all.map(function (en) {
+                var alt = (en.link || []).filter(function (l) { return l.rel === "alternate"; })[0];
+                return { name: (en.title && en.title.$t) || "", path: self.prefix + (alt ? alt.href.replace(self.site, "").replace(/^\/+/, "") : ""), releaseTime: en.published && en.published.$t };
+            });
+            chapters.sort(function (a, b) { return (b.releaseTime || "").localeCompare(a.releaseTime || ""); });
+            // strip trailing [LN]/[WN]/[ENG] tags kept in labels for sorting/URLs
+            var disp = label.replace(/\s*\[(?:LN|WN|ENG)\][^]*$/i, "") || label;
+            return {
+                path: path, name: disp,
+                cover: coverUrl(all[0] && all[0]["media$thumbnail"] && all[0]["media$thumbnail"].url),
+                summary: void 0, status: novelStatus.NovelStatus.Ongoing, chapters: chapters
+            };
+        })();
+    },
+    parseChapter: function (path) {
+        var self = this;
+        return (async function () {
+            var url = self.abs(path);
+            var resp = await fetchLib.fetchApi(url);
+            var html = await resp.text();
+            perr.checkResponse(resp, { notFoundCode: perr.PluginError.NotFound });
+            perr.assertNoChallenge(html, self.site, url);
+            var body = grabBody(html) || html;
+            var content;
+            try { content = sanitizeBody(body, self.site); }
+            catch (e) { content = sanitizeBody(html, self.site); }
+            if (!content) throw perr.createPluginError(perr.PluginError.EmptyContent, { url: url });
+            return content;
+        })();
+    },
+    search: function (query) {
+        var self = this;
+        return this.getLabels().then(function (list) {
+            var q = (query || "").toLowerCase();
+            return list.filter(function (x) { return x.label.toLowerCase().indexOf(q) !== -1; })
+                .slice(0, OFF)
+                .map(function (x) { return { name: x.label, cover: x.cover, path: self.prefix + "series/" + encodeURIComponent(x.label) }; });
+        });
+    }
+};
+
 // ---------- dispatcher ----------
-var SOURCES = [kaito, sakura];
+var SOURCES = [kaito, sakura, kaori];
 // new paths carry a source prefix ("kaito/..." or "sakura/..."); legacy saved
 // paths ("series/..." or "/2025/04/....html") are Kaito and keep working.
 function pick(path) {
@@ -311,7 +406,7 @@ function MultiNovel() {
     this.name = "Novindo Multi-Source";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = "https://zerokaito.blogspot.com/";
-    this.version = "1.2.1";
+    this.version = "1.2.2";
     this.filters = {
         sumber: {
             value: "", label: "Sumber",
@@ -319,6 +414,7 @@ function MultiNovel() {
                 { label: "Semua", value: "" },
                 { label: "Kaito", value: "kaito" },
                 { label: "Sakura", value: "sakura" },
+                { label: "Kaori", value: "kaori" },
             ],
             type: filters.FilterTypes.Picker,
         },

@@ -310,8 +310,8 @@ var kaori = {
             });
         });
     },
-    // 342 labels: per-label cover scan would be 342 requests (too slow). Grab labels
-    // from the top feed (1 req) and covers from the 24 most recent posts (1 req).
+    // 342 labels: per-label cover scan is 342 requests — run them in parallel
+    // batches (10 at a time) so the list loads fast, and cache per session.
     getLabels: function () {
         var self = this;
         if (this.labelCache) return this.labelCache;
@@ -321,15 +321,25 @@ var kaori = {
                 var g = c && c.term;
                 if (g && !META_LABELS[g]) labels.push(g);
             });
-            return self.fetchJson(self.site + "/feeds/posts/default?alt=json&max-results=24").then(function (recent) {
-                var map = {};
-                entriesOf(recent).forEach(function (e) {
-                    var url = coverUrl(e && e["media$thumbnail"] && e["media$thumbnail"].url);
-                    if (!url) return;
-                    ((e.category) || []).forEach(function (c) { if (c.term && !map[c.term]) map[c.term] = url; });
+            var CONC = 10;
+            function batch(items) {
+                if (!items.length) return Promise.resolve([]);
+                var run = items.slice(0, CONC);
+                var rest = items.slice(CONC);
+                return Promise.all(run.map(function (l) {
+                    return self.fetchJson(self.site + "/feeds/posts/default/-/" + encodeURIComponent(l) + "?alt=json&max-results=5")
+                        .then(function (lf) {
+                            var entries = entriesOf(lf);
+                            var thumb;
+                            entries.forEach(function (e) { if (!thumb && e && e["media$thumbnail"] && e["media$thumbnail"].url) thumb = e["media$thumbnail"].url; });
+                            return { label: l, cover: coverUrl(thumb), updated: (entries[0] && entries[0].published && entries[0].published.$t) || "" };
+                        })
+                        .catch(function () { return { label: l, cover: void 0, updated: "" }; });
+                })).then(function (got) {
+                    return batch(rest).then(function (more) { return got.concat(more); });
                 });
-                return labels.map(function (l) { return { label: l, cover: map[l], updated: "" }; });
-            });
+            }
+            return batch(labels);
         });
     },
     fetchAllEntries: function (label) { return kaito.fetchAllEntries.call({ site: this.site, fetchJson: this.fetchJson }, label); },
@@ -406,7 +416,7 @@ function MultiNovel() {
     this.name = "Novindo Multi-Source";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = "https://zerokaito.blogspot.com/";
-    this.version = "1.2.2";
+    this.version = "1.2.3";
     this.filters = {
         sumber: {
             value: "", label: "Sumber",

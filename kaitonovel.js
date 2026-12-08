@@ -311,7 +311,7 @@ function MultiNovel() {
     this.name = "Novindo Multi-Source";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = "https://zerokaito.blogspot.com/";
-    this.version = "1.2.0";
+    this.version = "1.2.1";
     this.filters = {
         sumber: {
             value: "", label: "Sumber",

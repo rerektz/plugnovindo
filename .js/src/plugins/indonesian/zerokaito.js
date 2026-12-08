@@ -71,7 +71,12 @@ function entriesOf(feed) {
 }
 function coverUrl(u) {
     if (!u) return void 0;
-    return u.replace(/\/s\d+(-w\d+)?(-h\d+)?(-c)?\//, "/w600-h800/");
+    // rewrite Blogger thumbnail size token
+    var r = u.replace(/\/s\d+(-w\d+)?(-h\d+)?(-c)?\//, "/w600-h800/");
+    // if the filename looks like a chapter illustration (not a series cover),
+    // return undefined so the app falls back to the default cover
+    if (/\/(chapter|prolog|epilog|ilustrasi|kata[_\s]penutup|cover|illustr?)[-_\s]/i.test(r)) return void 0;
+    return r;
 }
 function grabBody(html) {
     var m = html.match(/<div[^>]+(?:id|class)\s*=\s*["'][^"']*(?:post-body|entry-content)[^"']*["'][^>]*>/i);
@@ -94,7 +99,7 @@ function KaitoNovel() {
     this.name = "Kaito Novel";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = SITE + "/";
-    this.version = "1.1.3";
+    this.version = "1.1.4";
     this.filters = { genre: { label: "Seri", value: "", type: filters.FilterTypes.TextInput } };
     this.resolveUrl = function (path) { return path.indexOf("http") === 0 ? path : SITE + "/" + path.replace(/^\/+/, ""); };
 }

@@ -94,7 +94,7 @@ function KaitoNovel() {
     this.name = "Kaito Novel";
     this.icon = "src/id/zerokaito/icon.png";
     this.site = SITE + "/";
-    this.version = "1.1.2";
+    this.version = "1.1.3";
     this.filters = { genre: { label: "Seri", value: "", type: filters.FilterTypes.TextInput } };
     this.resolveUrl = function (path) { return path.indexOf("http") === 0 ? path : SITE + "/" + path.replace(/^\/+/, ""); };
 }
@@ -129,10 +129,13 @@ KaitoNovel.prototype.getLabels = function () {
                 if (g && !META_LABELS[g]) labels.push(g);
             });
             return Promise.all(labels.map(function (g) {
-                return self.fetchJson(FEED + "/-/" + encodeURIComponent(g) + "?alt=json&max-results=1").then(function (lf) {
-                    var en = entriesOf(lf)[0];
-                    var thumb = en && en["media$thumbnail"] && en["media$thumbnail"].url;
-                    return { label: g, cover: coverUrl(thumb), updated: (en && en.published && en.published.$t) || "" };
+                return self.fetchJson(FEED + "/-/" + encodeURIComponent(g) + "?alt=json&max-results=15").then(function (lf) {
+                    var list = entriesOf(lf);
+                    var first = list[0];
+                    var thumb = void 0;
+                    // latest post may be text-only; scan the page for the first post with a thumbnail
+                    list.forEach(function (e) { if (!thumb && e && e["media$thumbnail"] && e["media$thumbnail"].url) thumb = e["media$thumbnail"].url; });
+                    return { label: g, cover: coverUrl(thumb), updated: (first && first.published && first.published.$t) || "" };
                 });
             }));
         });
@@ -161,13 +164,15 @@ KaitoNovel.prototype.popularNovels = function (page, ctx) {
 KaitoNovel.prototype.fetchAllEntries = function (label) {
     var self = this;
     return __awaiter(this, void 0, void 0, function () {
-        var all, s, feed, chunk, total, alt;
+        var all, s, feed, chunk, total, hasNext, ids;
         return __generator(this, function (_a) {
             switch (_a.label) {
                 case 0:
                     all = [];
                     s = 1;
                     total = Infinity;
+                    hasNext = true;
+                    ids = {};
                     _a.label = 1;
                 case 1:
                     if (!(s <= total)) return [3, 4];
@@ -177,8 +182,11 @@ KaitoNovel.prototype.fetchAllEntries = function (label) {
                     chunk = entriesOf(feed);
                     if (chunk.length === 0) return [3, 4];
                     total = (feed.feed && feed.feed.openSearch$totalResults && Number(feed.feed.openSearch$totalResults.$t)) || s + chunk.length - 1;
-                    all = all.concat(chunk);
-                    s += 15;
+                    chunk.forEach(function (e) { if (e && e.id && e.id.$t) { if (!ids[e.id.$t]) { ids[e.id.$t] = 1; all.push(e); } } });
+                    // Blogger pages reflow (13-15 posts), so a pure start-index cursor skips entries in shrunken pages
+                    // (the feed's own rel=next is arithmetic and skips the same ones). Overlap by 2 and dedupe instead.
+                    hasNext = (feed.feed && feed.feed.link || []).some(function (x) { return x.rel === "next"; });
+                    s += hasNext ? 13 : 15;
                     return [3, 1];
                 case 3: return [3, 1];
                 case 4: return [2, all];

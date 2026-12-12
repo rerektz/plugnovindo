@@ -3,7 +3,7 @@
   "name": "Kaito Novel",
   "site": "https://zerokaito.blogspot.com/",
   "lang": "Bahasa Indonesia",
-  "version": "1.0.0",
-  "url": "https://raw.githubusercontent.com/rickyond/plugnovindo/plugins/v3.0.0/.js/src/plugins/indonesian/zerokaito.js",
-  "iconUrl": "https://raw.githubusercontent.com/rickyond/plugnovindo/plugins/v3.0.0/public/static/src/id/zerokaito/icon.png"
+  "version": "1.1.4",
+  "url": "https://raw.githubusercontent.com/rerektz/plugnovindo/plugins/v3.0.0/.js/src/plugins/indonesian/zerokaito.js",
+  "iconUrl": "https://raw.githubusercontent.com/rerektz/plugnovindo/plugins/v3.0.0/public/static/src/id/zerokaito/icon.png"
 }

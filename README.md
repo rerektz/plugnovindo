@@ -25,3 +25,13 @@ public/static/src/id/<id>/icon.png   # ikon
 ```text
 https://raw.githubusercontent.com/rerektz/plugnovindo/plugins/v3.0.0/.dist/plugins.min.json
 ```
+
+## Install ke Tadami (Aniyomi fork)
+
+Tadami menempelkan `/plugins.min.json` ke URL repo, jadi salinan manifest juga
+ditaruh di root branch. Tempel salah satu (URL file lengkap juga tetap jalan):
+
+```text
+https://raw.githubusercontent.com/rerektz/plugnovindo/plugins/v3.0.0
+https://raw.githubusercontent.com/rerektz/plugnovindo/plugins/v3.0.0/plugins.min.json
+```

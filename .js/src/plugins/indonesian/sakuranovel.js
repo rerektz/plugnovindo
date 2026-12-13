@@ -40,7 +40,29 @@ var fetchLib = require("@libs/fetch");
 var parseHTML = require("cheerio").load;
 var novelStatus = require("@libs/novelStatus");
 var filters = require("@libs/filterInputs");
-var perr = require("@libs/pluginError");
+// Inline pluginError shim: LNReader provides @libs/pluginError, Tadami does not
+// (its compat checker flags it unsupported and the plugin fails to load). Inline
+// keeps both apps working; thrown errors keep message + numeric code.
+var perr = (function () {
+    var PluginError = { NotFound: 1, InvalidResponse: 2, EmptyContent: 3, Captcha: 4 };
+    function createPluginError(code, info) {
+        var e = new Error((info && info.message) || ("PluginError " + code));
+        e.code = code;
+        e.info = info || {};
+        return e;
+    }
+    function checkResponse(resp, opts) {
+        if (resp && !resp.ok) {
+            throw createPluginError(resp.status === 404 ? ((opts && opts.notFoundCode) || PluginError.NotFound) : PluginError.InvalidResponse, { status: resp.status });
+        }
+    }
+    function assertNoChallenge(html, site, url) {
+        if (/just a moment|verify you are human|challenges\.cloudflare\.com/i.test(String(html || "").slice(0, 4000))) {
+            throw createPluginError(PluginError.Captcha, { url: url, site: site });
+        }
+    }
+    return { PluginError: PluginError, createPluginError: createPluginError, checkResponse: checkResponse, assertNoChallenge: assertNoChallenge };
+})();
 
 var SITE = "https://sakuranovel.id";
 // Obfuscated content-wrapper class the site uses around the real chapter body (not a typo).
@@ -86,7 +108,7 @@ function SaKuRaNovel() {
     this.name = "SakuraNovel";
     this.icon = "src/id/sakuranovel/icon.png";
     this.site = SITE + "/";
-    this.version = "1.0.0";
+    this.version = "1.0.1";
     this.filters = {
         status: {
             value: "",
